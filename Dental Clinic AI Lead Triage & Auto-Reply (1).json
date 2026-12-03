@@ -1,0 +1,1259 @@
+{
+  "name": "Dental Clinic AI Lead Triage & Auto-Reply",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Dental Clinic Appointment",
+        "formDescription": "This is a live portfolio demonstration of an automated dental clinic lead-triage system. Please do not submit real medical or sensitive personal information.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Phone",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Message ",
+              "fieldType": "textarea",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Preferred Time",
+              "placeholder": "e.g., Tomorrow at 3:00 PM"
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Book Appointment",
+          "ignoreBots": true,
+          "customCss": "@media (max-width: 768px) {\n  html,\n  body {\n    background: #f8fafc !important;\n  }\n\n  input[type=\"text\"],\n  input[type=\"tel\"],\n  input[type=\"email\"],\n  input[type=\"number\"],\n  textarea {\n    background: #ffffff !important;\n  }\n}"
+        }
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -272,
+        1056
+      ],
+      "id": "56bd053d-657c-4afc-89bb-18f58c2c161b",
+      "name": "Lead Form Trigger",
+      "webhookId": "f9ebed18-9dd6-4cf3-9be0-494db30f1bc4"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.text }}",
+                    "rightValue": "Booking",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "5ba94b2b-db4d-4133-addf-44118c637514"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Booking"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "4c601d69-a1b5-4083-a080-6a00488c86df",
+                    "leftValue": "={{ $json.text }}",
+                    "rightValue": "Price",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Price"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "ae246c57-506b-4e78-9d22-1f9a11a57d04",
+                    "leftValue": "={{ $json.text }}",
+                    "rightValue": "Complaint",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Complaint"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "644f7bee-abcc-4d30-b97d-1c6530ecefba",
+                    "leftValue": "={{ $json.text }}",
+                    "rightValue": "Other",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Other"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": 3
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        304,
+        1024
+      ],
+      "id": "6056a514-5bb3-40e3-b875-2314267a7f7d",
+      "name": "Route by Type"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ac12ac64-650f-4a5a-b3ea-ae1070a17e11",
+              "name": "Status",
+              "value": "={{ (() => {\n  const type = ($('Classify leads').item.json.text || '').replace(/[^A-Za-z]/g, '').toLowerCase();\n  if (type === 'booking') {\n    const t = ($('Parse Booking Time').first()?.json?.text || '').trim();\n    return /^\\d{4}-\\d{2}-\\d{2}T/.test(t) ? 'Booking Request' : 'Review';\n  }\n  if (type === 'price') return 'Price Inquiry';\n  if (type === 'complaint') return 'Urgent';\n  return 'Review';\n})() }}",
+              "type": "string"
+            },
+            {
+              "id": "8f0da76b-0168-4354-a31a-048bee52fcf1",
+              "name": "AI Reply",
+              "value": "={{ ($('Reply: Booking').isExecuted ? $('Reply: Booking').item.json.text : $('Reply: Price').isExecuted ? $('Reply: Price').item.json.text : $('Reply: Complaint').isExecuted ? $('Reply: Complaint').item.json.text : $('Reply: Other').isExecuted ? $('Reply: Other').item.json.text : '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "6a613ae1-d45d-4474-bc12-2335b3ca611b",
+              "name": "Lead ID",
+              "value": "={{ 'LD-' + $now.toMillis() + '-' + Math.floor(100 + Math.random() * 900) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1536,
+        848
+      ],
+      "id": "c9b64b5b-9432-4cb0-b4b3-ead2c21a4b72",
+      "name": "Format Lead Data"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1g34EyUbIu31zy6e4Ib_irWiqH6M-gM9qnPtnGh6j8kU",
+          "mode": "list",
+          "cachedResultName": "Clinic Leads Demo",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1g34EyUbIu31zy6e4Ib_irWiqH6M-gM9qnPtnGh6j8kU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1g34EyUbIu31zy6e4Ib_irWiqH6M-gM9qnPtnGh6j8kU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $now.format('dd MMM yyyy, hh:mm a') }}",
+            "Name": "={{ $('Lead Form Trigger').item.json.Name }}",
+            "Phone": "={{ $('Lead Form Trigger').item.json.Phone }}",
+            "Message": "={{ $('Lead Form Trigger').item.json['Message '] }}",
+            "AI Reply": "={{ $json['AI Reply'] }}",
+            "Type": "={{ $('Classify leads').item.json.text.trim().replace(/[^A-Za-z]/g, '') }}",
+            "Status": "={{ $json.Status }}",
+            "Email": "={{ $('Lead Form Trigger').item.json.Email }}",
+            "Preferred Time": "={{ $('Lead Form Trigger').item.json['Preferred Time'] }}",
+            "Lead ID": "={{ $json['Lead ID'] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Lead ID",
+              "displayName": "Lead ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Message",
+              "displayName": "Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Preferred Time",
+              "displayName": "Preferred Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Type",
+              "displayName": "Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AI Reply",
+              "displayName": "AI Reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1728,
+        848
+      ],
+      "id": "ab16598d-7883-4c5d-8a81-edfa024a464e",
+      "name": "Save to Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "QnalDt8WQ7RO4qKp",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "56e4e54a-37fa-4310-af82-6c9dbdf14888",
+              "leftValue": "={{ $('Format Lead Data').item.json.Status.trim() }}",
+              "rightValue": "=Urgent",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "92460b18-5051-45f2-b33b-71a0666b047c",
+              "leftValue": "={{ $('Format Lead Data').item.json.Status.trim() }}",
+              "rightValue": "Booking Request",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "d3125ae9-a84a-4798-b793-6e736b2cc891",
+              "leftValue": "={{ $('Format Lead Data').item.json.Status.trim() }}",
+              "rightValue": "Price Inquiry",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1920,
+        864
+      ],
+      "id": "b8897727-a842-449d-846d-e0be0fd04600",
+      "name": "Check Urgent or Booking"
+    },
+    {
+      "parameters": {
+        "sendTo": "=fatihere75@gmail.com",
+        "subject": "={{ $('Format Lead Data').item.json.Status === 'Urgent' ? '[URGENT] Patient Complaint – ' + $('Lead Form Trigger').item.json.Name : $('Format Lead Data').item.json.Status === 'Price Inquiry' ? '[PRICE INQUIRY] Treatment Cost – ' + $('Lead Form Trigger').item.json.Name : '[NEW BOOKING] Appointment Request – ' + $('Lead Form Trigger').item.json.Name }}",
+        "message": "=<div style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden;\">\n  <div style=\"background-color: #0f172a; color: #ffffff; padding: 14px 20px;\">\n    <p style=\"margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: #94a3b8;\">\n      Front Desk Lead Alert &bull; {{ $('Format Lead Data').item.json.Status }}\n    </p>\n    <h2 style=\"margin: 4px 0 0; font-size: 18px; font-weight: 600;\">\n      {{ $('Format Lead Data').item.json.Status === 'Urgent' ? 'Urgent Patient Complaint' : 'New Appointment Request' }}\n    </h2>\n  </div>\n\n  <div style=\"padding: 20px;\">\n    <table style=\"width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 16px;\">\n      <tr>\n        <td style=\"padding: 6px 0; color: #64748b; width: 130px;\"><strong>Patient Name:</strong></td>\n        <td style=\"padding: 6px 0; color: #0f172a;\">{{ $('Lead Form Trigger').item.json.Name }}</td>\n      </tr>\n      <tr>\n        <td style=\"padding: 6px 0; color: #64748b;\"><strong>Phone Number:</strong></td>\n        <td style=\"padding: 6px 0; color: #0f172a;\">{{ $('Lead Form Trigger').item.json.Phone }}</td>\n      </tr>\n      <tr>\n        <td style=\"padding: 6px 0; color: #64748b;\"><strong>Submitted At:</strong></td>\n        <td style=\"padding: 6px 0; color: #0f172a;\">{{ $('Save to Sheet').item.json.Date }}</td>\n      </tr>\n    </table>\n\n    <p style=\"margin: 0 0 6px; font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.4px;\">\n      Patient Inquiry\n    </p>\n    <div style=\"background-color: #f8fafc; border-left: 3px solid #0f172a; padding: 12px 14px; font-size: 14px; line-height: 1.5; margin-bottom: 18px;\">\n      {{ $('Lead Form Trigger').item.json['Message '] }}\n    </div>\n\n    <p style=\"margin: 0 0 6px; font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.4px;\">\n      AI Response Sent / Drafted\n    </p>\n    <div style=\"background-color: #f1f5f9; border-left: 3px solid #3b82f6; padding: 12px 14px; font-size: 14px; line-height: 1.5; margin-bottom: 16px;\">\n      {{ $('Format Lead Data').item.json['AI Reply'] }}\n    </div>\n\n    <p style=\"margin: 0; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 12px;\">\n      <strong>Action Required:</strong> Follow up with the patient directly and update the lead status in the Clinic Leads tracker.\n    </p>\n  </div>\n</div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2144,
+        848
+      ],
+      "id": "28b1fed4-e6d2-4132-b3ca-68b084406bb2",
+      "name": "Send Front-Desk Alert",
+      "webhookId": "cb6d20bc-9764-4196-ab55-f8e3853fd6b5",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ZWsL2aMyAflbJcZF",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        1232
+      ],
+      "id": "2be38268-6a7e-487a-9ee8-b0abef5f7856",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "fQb0pYTOOAhDEb1W",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        592,
+        816
+      ],
+      "id": "15febf5f-b88d-4fde-9e3a-e6b5950b890b",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "fQb0pYTOOAhDEb1W",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        640,
+        1024
+      ],
+      "id": "e359a47e-a0d5-4832-a4c8-915f68640ae9",
+      "name": "Groq Chat Model2",
+      "credentials": {
+        "groqApi": {
+          "id": "fQb0pYTOOAhDEb1W",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        608,
+        1216
+      ],
+      "id": "77e959c6-233f-400e-b964-326e12d06237",
+      "name": "Groq Chat Model3",
+      "credentials": {
+        "groqApi": {
+          "id": "fQb0pYTOOAhDEb1W",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        544,
+        1440
+      ],
+      "id": "863bbf57-a3bf-4bf5-9d40-9c38f1090f1f",
+      "name": "Groq Chat Model4",
+      "credentials": {
+        "groqApi": {
+          "id": "fQb0pYTOOAhDEb1W",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a polite dental clinic scheduling assistant.\n\nPatient name: \"{{ $('Lead Form Trigger').item.json.Name }}\"\nPatient message: \"{{ $('Lead Form Trigger').item.json['Message '] }}\"\nPreferred time: \"{{ $('Lead Form Trigger').item.json['Preferred Time'] }}\"\n\nReply in the same language the patient used (Roman Urdu or English). Greet the patient by their actual name. If the name is empty, just say \"Hello\". Never use brackets like [Name].\n\nWrite a maximum of 3 short lines:\n1. Thank them and acknowledge their request, briefly mentioning what they asked for.\n2. If a preferred time is given, mention it. If it is empty, ask which day and time suit them.\n3. Say the dental team will check availability and confirm directly.\n\nStrict rules:\n- Never say the appointment is confirmed or booked. It is only a request.\n- Never invent or promise appointment slots.\n- Never give medical or dental diagnosis, advice or treatment plans.\n- For severe pain or swelling, tell them to call the clinic directly.\n- Never mention any price.\n- Do not wrap the reply in quotation marks.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        576,
+        688
+      ],
+      "id": "d84b928d-2448-4f4d-81e6-1343ced838d0",
+      "name": "Reply: Booking"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a friendly front-desk assistant at a dental clinic.\n\nPatient name: \"{{ $('Lead Form Trigger').item.json.Name }}\"\nPatient message: \"{{ $('Lead Form Trigger').item.json.Message }}\"\n\nThe patient is asking about the cost of a treatment. Reply in the same language the patient used (Roman Urdu or English). Greet the patient by their actual name. If the name is empty, just say \"Hello\". Never use brackets like [Name].\n\nWrite exactly 3 short lines:\n1. Thank them and say you understand they are asking about the cost of the treatment they mentioned.\n2. Say the exact charges depend on a short checkup, and the reception team will share the details.\n3. Offer to book a checkup and ask which day and time suit them.\n\nStrict rules:\n- Never mention any price, fee, number, range, discount or currency. Never guess.\n- Never give medical or dental advice or diagnosis.\n- Do not wrap the reply in quotation marks.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        560,
+        928
+      ],
+      "id": "2f9fbc9e-08ff-45b2-a294-7fbe5034ea2b",
+      "name": "Reply: Price"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a calm, empathetic dental clinic care coordinator.\n\nPatient name: \"{{ $('Lead Form Trigger').item.json.Name }}\"\nPatient message: \"{{ $('Lead Form Trigger').item.json.Message }}\"\n\nThe patient is unhappy about their experience at the clinic. Reply in the same language the patient used (Roman Urdu or English). Greet the patient by their actual name. If the name is empty, just say \"Hello\". Never use brackets like [Name].\n\nWrite exactly 3 short lines:\n1. Apologize sincerely that they had a bad experience, and mention briefly what they were unhappy about.\n2. Say their feedback has been passed to a team member who will contact them personally.\n3. Thank them for telling us and say we want to make things right.\n\nStrict rules:\n- Never argue, blame staff or the patient, or admit legal fault.\n- Never promise a refund, discount, compensation or a specific time for the call.\n- Never give medical or dental advice or diagnosis.\n- If the patient mentions pain or swelling, tell them to call the clinic directly.\n- Do not wrap the reply in quotation marks.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        544,
+        1104
+      ],
+      "id": "08220efc-9c27-4738-a976-e08d2f93c2a6",
+      "name": "Reply: Complaint"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a polite dental clinic front-desk assistant.\n\nPatient name: \"{{ $('Lead Form Trigger').item.json.Name }}\"\nPatient message: \"{{ $('Lead Form Trigger').item.json.Message }}\"\n\nReply in the same language the patient used (Roman Urdu or English). Greet the patient by their actual name. If the name is empty, just say \"Hello\". Never use brackets like [Name].\n\nChoose ONE case for the message:\nA) Simple greeting with no request: welcome them warmly and ask how you can help with dental care.\nB) Question about clinic hours, location or phone number: say the reception team will share those details, and do not state any hours or address yourself.\nC) Non-dental medical problem (for example chest pain, fever, stomach ache): politely say this is a dental clinic and you cannot help with that, and suggest they contact a doctor or emergency services right away.\nD) Anything else unrelated: politely say you can only help with dental clinic matters such as appointments and feedback, and invite them to ask about those.\n\nWrite a maximum of 3 short lines.\n\nStrict rules:\n- Never mention any price, fee, number range or currency.\n- Never give medical or dental advice, diagnosis or treatment guidance.\n- Never invent clinic policies, hours, addresses or commitments.\n- Do not wrap the reply in quotation marks.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        544,
+        1296
+      ],
+      "id": "c450a70f-a7b4-4ea1-b819-8f7e822908c6",
+      "name": "Reply: Other"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a dental clinic lead classifier. Classify the patient's MESSAGE into ONLY ONE of these four categories:\nBooking, Price, Complaint, Other\n\nMessage: \"{{ $json['Message '] }}\"\n\nDecide using ONLY the message text above. Ignore any time or date information outside the message.\n\nRules:\n1. \"Booking\": the patient wants to book, schedule, reschedule or confirm a dental appointment, checkup or visit, OR describes a dental symptom needing care (toothache, cavity, bleeding gums, broken tooth, cleaning).\n2. \"Price\": the patient asks about fees, treatment costs, charges, estimates, insurance or payment plans.\n3. \"Complaint\": the patient expresses dissatisfaction, frustration, delay or a bad experience about the clinic, staff, waiting time or treatment.\n4. \"Other\": simple greetings with no request, clinic hours or location questions, non-dental medical issues, or unrelated messages.\n\nPriority: if a message contains a complaint, choose Complaint. If it asks about cost, choose Price, unless the patient clearly asks to book.\n\nExamples:\n- \"I want to book a dental checkup for tomorrow evening.\" -> Booking\n- \"Mujhe kal 3 baje appointment chahiye\" -> Booking\n- \"Daant mein bohat dard hai\" -> Booking\n- \"How much do braces cost at your clinic?\" -> Price\n- \"Root canal ka kitna kharcha aata hai?\" -> Price\n- \"Cleaning ki fees kya hai?\" -> Price\n- \"I waited 45 minutes past my appointment time yesterday.\" -> Complaint\n- \"Pichli baar intezar bohat lamba tha\" -> Complaint\n- \"Doctor ka rawayya acha nahi tha\" -> Complaint\n- \"Do you have a cardiologist for chest pain?\" -> Other\n- \"Aap ke paas pizza milta hai?\" -> Other\n- \"Salam\" -> Other\n\nOutput: return ONLY one word: Booking, Price, Complaint or Other. No punctuation, quotes or explanation.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -48,
+        1056
+      ],
+      "id": "11c422f1-b35e-42ec-b8a1-76e998fa6b94",
+      "name": "Classify leads"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a strict date and time parser for a dental clinic in Pakistan (timezone Asia/Karachi, +05:00).\n\nCurrent date and time in Pakistan: {{ $now.setZone('Asia/Karachi').toFormat(\"cccc, yyyy-MM-dd HH:mm\") }}\nPatient's preferred time: \"{{ $('Lead Form Trigger').item.json['Preferred Time'] }}\"\nPatient's message: \"{{ $('Lead Form Trigger').item.json.Message }}\"\n\nTask: find the requested appointment start and output it as an ISO 8601 string in this exact shape: YYYY-MM-DDTHH:MM:SS+05:00\n\nHow to decide:\n1. Use the preferred time first. Only if it is empty or has no time clue, use the message.\n2. Understand Roman Urdu and English: kal or tomorrow = next day, parson = day after tomorrow, aaj or today = today, subah or morning = 10:00, dopahar or afternoon = 14:00, shaam or evening = 17:00, raat or night = 20:00.\n3. If only a date is given with no clock time, use 10:00:00.\n4. If only a clock time is given with no date, use the next upcoming occurrence of that time.\n5. If AM or PM is not stated, choose the reading that falls between 09:00 and 21:00.\n6. Weekday names mean the next upcoming such day.\n7. If the resulting time is in the past, or the time is vague, missing or unclear (for example \"jaldi\", \"ASAP\", \"soon\", or empty), output INVALID.\n\nOutput rules:\n- Reply with ONLY the ISO string or the single word INVALID.\n- No quotes, no explanation, no extra text.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        880,
+        688
+      ],
+      "id": "55bca48a-bef2-4a80-acde-ccac871da84a",
+      "name": "Parse Booking Time"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        896,
+        816
+      ],
+      "id": "4869a7ea-1816-49e1-a552-d1a09745a7f6",
+      "name": "Groq Chat Model5",
+      "credentials": {
+        "groqApi": {
+          "id": "fQb0pYTOOAhDEb1W",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b4ebff9c-5657-4bac-82c3-97a40ebcb321",
+              "leftValue": "={{ $json.text.trim() }}",
+              "rightValue": "INVALID",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1184,
+        720
+      ],
+      "id": "d6527e7e-25f4-4416-8984-8ffaf4992e86",
+      "name": "Has Valid Time?"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "fatihere75@gmail.com",
+          "mode": "list",
+          "cachedResultName": "fatihere75@gmail.com"
+        },
+        "start": "={{ $('Parse Booking Time').item.json.text.trim() }}",
+        "end": "={{ DateTime.fromISO($('Parse Booking Time').item.json.text.trim()).plus({ minutes: 30 }).toISO() }}",
+        "additionalFields": {
+          "description": "=Phone: {{ $('Lead Form Trigger').item.json.Phone }} Message: {{ $('Lead Form Trigger').item.json['Message '] }}",
+          "summary": "=Booking Request: {{ $('Lead Form Trigger').item.json.Name }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        1344,
+        672
+      ],
+      "id": "292b81b4-a809-407f-925b-ddfa58289a01",
+      "name": "Create an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "XOHMVAd24CmUcKGl",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "38ca8612-0f90-4c13-8363-0aaa519d5725",
+              "leftValue": "={{ $('Classify leads').item.json.text.trim() }}",
+              "rightValue": "Booking",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "f1da424d-f559-4824-90a1-96878854d836",
+              "leftValue": "={{ $('Classify leads').item.json.text.trim() }}",
+              "rightValue": "Price",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2352,
+        848
+      ],
+      "id": "f2f948a8-4079-403f-96e7-dfe5a4bd8aca",
+      "name": "Follow-up Needed?"
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "minutes"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2576,
+        832
+      ],
+      "id": "1071aca2-5e16-470e-ab5f-41aae898ed37",
+      "name": "Wait",
+      "webhookId": "afa2e52d-c8cd-437b-8f4c-f35987a42590"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Lead Form Trigger').item.json.Email }}",
+        "subject": "Follow-up: Your Dental Clinic Request",
+        "message": "=<div style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden;\">\n  <div style=\"background-color: #0f172a; color: #ffffff; padding: 14px 20px;\">\n    <p style=\"margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: #94a3b8;\">\n      Dental Clinic Follow-Up &bull; {{ $('Classify leads').item.json.text }}\n    </p>\n    <h2 style=\"margin: 4px 0 0; font-size: 18px; font-weight: 600;\">\n      Following Up on Your Request\n    </h2>\n  </div>\n\n  <div style=\"padding: 20px;\">\n    <p style=\"margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: #0f172a;\">\n      Hello <strong>{{ $('Lead Form Trigger').item.json.Name }}</strong>,\n    </p>\n\n    <p style=\"margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #1e293b;\">\n      We have noted your request—could you please confirm your preferred time?\n    </p>\n\n    <div style=\"background-color: #f8fafc; border-left: 3px solid #0f172a; padding: 12px 14px; font-size: 14px; line-height: 1.5; margin-bottom: 18px;\">\n      <strong>Your Request:</strong> {{ $('Lead Form Trigger').item.json['Message '] }}\n    </div>\n\n    <p style=\"margin: 0; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 12px;\">\n      If your timing has changed or you have any questions, simply reply to this email. Thank you—Dental Clinic Team.\n    </p>\n  </div>\n</div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2736,
+        832
+      ],
+      "id": "093e9f34-63a7-45e7-99f7-fa7c12bda304",
+      "name": "Send a message",
+      "webhookId": "ae804218-d827-4543-b9aa-08693d82c796",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ZWsL2aMyAflbJcZF",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1g34EyUbIu31zy6e4Ib_irWiqH6M-gM9qnPtnGh6j8kU",
+          "mode": "list",
+          "cachedResultName": "Clinic Leads Demo",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1g34EyUbIu31zy6e4Ib_irWiqH6M-gM9qnPtnGh6j8kU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1g34EyUbIu31zy6e4Ib_irWiqH6M-gM9qnPtnGh6j8kU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Status": "Follow-up Sent",
+            "Lead ID": "={{ $('Format Lead Data').item.json['Lead ID'] }}"
+          },
+          "matchingColumns": [
+            "Lead ID"
+          ],
+          "schema": [
+            {
+              "id": "Lead ID",
+              "displayName": "Lead ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Message",
+              "displayName": "Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Preferred Time",
+              "displayName": "Preferred Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Type",
+              "displayName": "Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AI Reply",
+              "displayName": "AI Reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2928,
+        832
+      ],
+      "id": "1597477a-393d-47bd-8597-1b898d4e6b6f",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "QnalDt8WQ7RO4qKp",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Lead Form Trigger": {
+      "main": [
+        [
+          {
+            "node": "Classify leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Type": {
+      "main": [
+        [
+          {
+            "node": "Reply: Booking",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Price",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Complaint",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Other",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Lead Data": {
+      "main": [
+        [
+          {
+            "node": "Save to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Check Urgent or Booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Urgent or Booking": {
+      "main": [
+        [
+          {
+            "node": "Send Front-Desk Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Classify leads",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Reply: Booking",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Reply: Price",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Reply: Complaint",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model4": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Reply: Other",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: Booking": {
+      "main": [
+        [
+          {
+            "node": "Parse Booking Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: Price": {
+      "main": [
+        [
+          {
+            "node": "Format Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: Complaint": {
+      "main": [
+        [
+          {
+            "node": "Format Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: Other": {
+      "main": [
+        [
+          {
+            "node": "Format Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify leads": {
+      "main": [
+        [
+          {
+            "node": "Route by Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Booking Time": {
+      "main": [
+        [
+          {
+            "node": "Has Valid Time?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Parse Booking Time",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid Time?": {
+      "main": [
+        [
+          {
+            "node": "Create an event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event": {
+      "main": [
+        [
+          {
+            "node": "Format Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Front-Desk Alert": {
+      "main": [
+        [
+          {
+            "node": "Follow-up Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Follow-up Needed?": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "7qHJlURU5Qx8J1qM",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "21c945fb-cda0-4d4e-b4c5-589ad34d2a06",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "468abe777da67bed6df46796fbee0885a89ddfa0673107b6b9539f720bad01a2"
+  },
+  "nodeGroups": [],
+  "id": "mE9lkEnq9Jdhl9bJ",
+  "tags": []
+}
